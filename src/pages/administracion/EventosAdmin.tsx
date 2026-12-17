@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../../lib/i18n';
 import { useSupabase } from '../../lib/SupabaseContext';
-import { Calendar, Plus, Edit2, Trash2, Users, Eye, Euro, Clock, AlertCircle, CheckCircle, Download, Utensils } from 'lucide-react';
+import { Calendar, Plus, Edit2, Trash2, Users, Eye, Euro, Clock, AlertCircle, CheckCircle, Download, Utensils, ChevronDown, ChevronUp, Search } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import TextEditor from '../../components/editor/TextEditor';
 import { appConfirm } from '../../components/ui/AppFeedback';
@@ -25,6 +25,10 @@ export default function EventosAdmin() {
   const [showModal, setShowModal] = useState(false);
   const [editingEvent, setEditingEvent] = useState<any>(null);
   const [expandedEvent, setExpandedEvent] = useState<string | null>(null);
+  const [showAttendees, setShowAttendees] = useState<string | null>(null);
+  const [attendeeSearch, setAttendeeSearch] = useState('');
+  const [attendeeGroup, setAttendeeGroup] = useState<'all' | 'adult' | 'child'>('all');
+  const [attendeeMeal, setAttendeeMeal] = useState('all');
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -404,6 +408,38 @@ export default function EventosAdmin() {
     };
   };
 
+  // Familia de la inscripción: event_family_id, con fallback a family_id / la del usuario
+  const getRegistrationFamilyName = (reg: any, user: any) => {
+    const familyId = reg.event_family_id || reg.family_id || user?.family_id;
+    return families.find((f: any) => f.id === familyId)?.name || '';
+  };
+
+  const getFilteredRegistrations = (eventId: string) => {
+    const query = attendeeSearch.trim().toLowerCase();
+    return getEventRegistrations(eventId)
+      .filter((reg: any) => {
+        if (attendeeGroup !== 'all' && getAgeGroup(reg.category_id) !== attendeeGroup) return false;
+        if (attendeeMeal === 'meal' && !reg.includes_meal) return false;
+        if (attendeeMeal === 'nomeal' && reg.includes_meal) return false;
+        if (attendeeMeal !== 'all' && attendeeMeal !== 'meal' && attendeeMeal !== 'nomeal'
+            && reg.meal_option_id !== attendeeMeal) return false;
+        if (!query) return true;
+        const u = users.find((x: any) => x.id === reg.user_id);
+        const haystack = [
+          `${u?.name || ''} ${u?.surname || ''}`,
+          getRegistrationFamilyName(reg, u),
+          getCategoryName(reg.category_id),
+          eventMealOptions.find(o => o.id === reg.meal_option_id)?.name || ''
+        ].join(' ').toLowerCase();
+        return haystack.includes(query);
+      })
+      .sort((a: any, b: any) => {
+        const ua = users.find((x: any) => x.id === a.user_id);
+        const ub = users.find((x: any) => x.id === b.user_id);
+        return `${ua?.surname || ''} ${ua?.name || ''}`.localeCompare(`${ub?.surname || ''} ${ub?.name || ''}`, 'es');
+      });
+  };
+
   const exportToExcel = (eventId: string) => {
     const registrations = getEventRegistrations(eventId);
     const event = events.find((e: any) => e.id === eventId);
@@ -718,6 +754,134 @@ export default function EventosAdmin() {
                         </div>
                       </div>
                     </div>
+
+                    {/* Listado de inscritos */}
+                    {getEventRegistrations(event.id).length > 0 && (
+                      <div className="mt-6 pt-6 border-t border-slate-100">
+                        <button
+                          onClick={() => {
+                            if (showAttendees !== event.id) {
+                              setAttendeeSearch('');
+                              setAttendeeGroup('all');
+                              setAttendeeMeal('all');
+                            }
+                            setShowAttendees(showAttendees === event.id ? null : event.id);
+                          }}
+                          className="flex items-center gap-2 font-semibold text-slate-700 hover:text-slate-900 transition-colors"
+                        >
+                          <Users className="w-5 h-5" style={{ color: '#464971' }} />
+                          {showAttendees === event.id ? t('hideAttendees') : t('viewAttendees')}
+                          <span className="text-slate-400 font-normal">
+                            ({getEventRegistrations(event.id).length})
+                          </span>
+                          {showAttendees === event.id
+                            ? <ChevronUp className="w-4 h-4 text-slate-400" />
+                            : <ChevronDown className="w-4 h-4 text-slate-400" />}
+                        </button>
+
+                        {showAttendees === event.id && (
+                          <div className="mt-4 space-y-4">
+                            {/* Filtros */}
+                            <div className="flex flex-col sm:flex-row gap-3">
+                              <div className="relative flex-1">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                                <input
+                                  type="text"
+                                  value={attendeeSearch}
+                                  onChange={(e) => setAttendeeSearch(e.target.value)}
+                                  placeholder={t('searchAttendee')}
+                                  className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#464971]/20 focus:border-[#464971]"
+                                />
+                              </div>
+                              <select
+                                value={attendeeGroup}
+                                onChange={(e) => setAttendeeGroup(e.target.value as 'all' | 'adult' | 'child')}
+                                className="px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#464971]/20 focus:border-[#464971] bg-white"
+                              >
+                                <option value="all">{t('filterAll')}</option>
+                                <option value="adult">{t('adult')}</option>
+                                <option value="child">{t('child')}</option>
+                              </select>
+                              <select
+                                value={attendeeMeal}
+                                onChange={(e) => setAttendeeMeal(e.target.value)}
+                                className="px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#464971]/20 focus:border-[#464971] bg-white"
+                              >
+                                <option value="all">{t('filterAll')} · {t('mealOption')}</option>
+                                <option value="meal">{t('withMeal')}</option>
+                                <option value="nomeal">{t('withoutMeal')}</option>
+                                {eventMealOptions
+                                  .filter(o => o.event_id === event.id)
+                                  .sort((a, b) => a.sort_order - b.sort_order)
+                                  .map(o => (
+                                    <option key={o.id} value={o.id}>{o.name}</option>
+                                  ))}
+                              </select>
+                            </div>
+
+                            {/* Tabla */}
+                            {(() => {
+                              const filtered = getFilteredRegistrations(event.id);
+                              if (!filtered.length) {
+                                return (
+                                  <p className="text-sm text-slate-500 text-center py-6 bg-slate-50 rounded-lg">
+                                    {t('noRegistrationsFound')}
+                                  </p>
+                                );
+                              }
+                              return (
+                                <div className="overflow-x-auto rounded-lg border border-slate-100">
+                                  <table className="min-w-full text-sm">
+                                    <thead>
+                                      <tr className="bg-slate-50 text-left text-slate-600">
+                                        <th className="px-4 py-2.5 font-semibold">{t('name')}</th>
+                                        <th className="px-4 py-2.5 font-semibold">{t('family')}</th>
+                                        <th className="px-4 py-2.5 font-semibold">{t('category')}</th>
+                                        <th className="px-4 py-2.5 font-semibold">{t('sex')}</th>
+                                        <th className="px-4 py-2.5 font-semibold">{t('mealOption')}</th>
+                                        <th className="px-4 py-2.5 font-semibold text-right">{t('price')}</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100">
+                                      {filtered.map((reg: any) => {
+                                        const u = users.find((x: any) => x.id === reg.user_id);
+                                        const meal = eventMealOptions.find(o => o.id === reg.meal_option_id);
+                                        const sexo = (u?.sexo || '').toUpperCase();
+                                        return (
+                                          <tr key={reg.id} className="hover:bg-slate-50 transition-colors">
+                                            <td className="px-4 py-2.5 font-medium text-slate-800 whitespace-nowrap">
+                                              {getUserName(reg.user_id)}
+                                            </td>
+                                            <td className="px-4 py-2.5 text-slate-600">
+                                              {getRegistrationFamilyName(reg, u) || '—'}
+                                            </td>
+                                            <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap">
+                                              {getCategoryName(reg.category_id)}
+                                            </td>
+                                            <td className="px-4 py-2.5 text-slate-600">
+                                              {sexo === 'M' ? t('male') : sexo === 'F' ? t('female') : '—'}
+                                            </td>
+                                            <td className="px-4 py-2.5 text-slate-600">
+                                              {meal ? meal.name : (reg.includes_meal ? t('withMeal') : t('withoutMeal'))}
+                                            </td>
+                                            <td className="px-4 py-2.5 text-right font-semibold" style={{ color: '#464971' }}>
+                                              €{(reg.total_price || 0).toFixed(2)}
+                                            </td>
+                                          </tr>
+                                        );
+                                      })}
+                                    </tbody>
+                                  </table>
+                                  <div className="px-4 py-2 bg-slate-50 border-t border-slate-100 text-xs text-slate-500 text-right">
+                                    {filtered.length} / {getEventRegistrations(event.id).length} {t('registered')}
+                                  </div>
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
