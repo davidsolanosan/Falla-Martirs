@@ -4,7 +4,7 @@ import { useSupabase } from '../../lib/SupabaseContext';
 import { Calendar, Plus, Edit2, Trash2, Users, Eye, Euro, Clock, AlertCircle, CheckCircle, Download, Utensils, ChevronDown, ChevronUp, Search } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import TextEditor from '../../components/editor/TextEditor';
-import { appConfirm } from '../../components/ui/AppFeedback';
+import { appConfirm, appToast } from '../../components/ui/AppFeedback';
 // Función para verificar si el plazo de inscripción ha finalizado
 const isRegistrationDeadlinePassed = (event) => {
   if (!event.registration_deadline) return false;
@@ -440,6 +440,16 @@ export default function EventosAdmin() {
       });
   };
 
+  const handleDeleteRegistration = async (registrationId: string) => {
+    if (!(await appConfirm(t('confirmDeleteRegistration')))) return;
+    try {
+      await deleteEventRegistration(registrationId);
+      appToast(t('registrationDeleted'), 'success');
+    } catch {
+      appToast(t('errorDeletingRegistration'), 'error');
+    }
+  };
+
   const exportToExcel = (eventId: string) => {
     const registrations = getEventRegistrations(eventId);
     const event = events.find((e: any) => e.id === eventId);
@@ -840,6 +850,7 @@ export default function EventosAdmin() {
                                         <th className="px-4 py-2.5 font-semibold">{t('sex')}</th>
                                         <th className="px-4 py-2.5 font-semibold">{t('mealOption')}</th>
                                         <th className="px-4 py-2.5 font-semibold text-right">{t('price')}</th>
+                                        <th className="px-4 py-2.5 font-semibold text-right">{t('actions')}</th>
                                       </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100">
@@ -866,6 +877,15 @@ export default function EventosAdmin() {
                                             </td>
                                             <td className="px-4 py-2.5 text-right font-semibold" style={{ color: '#464971' }}>
                                               €{(reg.total_price || 0).toFixed(2)}
+                                            </td>
+                                            <td className="px-4 py-2.5 text-right">
+                                              <button
+                                                onClick={() => handleDeleteRegistration(reg.id)}
+                                                title={t('unregister')}
+                                                className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+                                              >
+                                                <Trash2 className="w-4 h-4" />
+                                              </button>
                                             </td>
                                           </tr>
                                         );
