@@ -1323,7 +1323,7 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
       const { data: userData, error: userError } = await supabase
         .from('users')
         .select('*')
-        .eq('email', email.toLowerCase())
+        .eq('email', email.toLowerCase().trim())
         .single();
 
       if (userError || !userData) {

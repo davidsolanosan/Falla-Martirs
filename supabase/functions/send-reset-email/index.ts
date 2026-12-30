@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     const { data: userData } = await supabase
       .from('users')
       .select('id, email, name')
-      .eq('email', String(email).toLowerCase())
+      .eq('email', String(email).toLowerCase().trim())
       .single();
 
     if (!userData) {

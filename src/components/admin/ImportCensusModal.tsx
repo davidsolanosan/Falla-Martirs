@@ -93,7 +93,7 @@ export function ImportCensusModal({ isOpen, onClose }: ImportCensusModalProps) {
   const findExistingUsers = async (data: any[]) => {
     // Extraer DNIs únicos del archivo
     const dniList = data.map(d => d.DNI).filter(Boolean);
-    const emailList = data.map(d => d.CORREU).filter(Boolean); // Usar emails reales del Excel
+    const emailList = data.map(d => d.CORREU?.trim().toLowerCase()).filter(Boolean); // Usar emails reales del Excel (normalizados)
     
     console.log('DNIs a buscar:', dniList.slice(0, 10));
     console.log('Emails reales a buscar:', emailList.slice(0, 10));
@@ -129,7 +129,7 @@ export function ImportCensusModal({ isOpen, onClose }: ImportCensusModalProps) {
       if (newUser.DNI && existing.dni === newUser.DNI) return true;
       
       // Duplicado por email real (si existe en el Excel)
-      if (newUser.CORREU && existing.email === newUser.CORREU) return true;
+      if (newUser.CORREU && existing.email === newUser.CORREU.trim().toLowerCase()) return true;
       
       // Caso especial FN: si ambos empiezan por FN
       if (newUser.DNI?.startsWith('FN') && existing.dni?.startsWith('FN')) {
@@ -174,7 +174,7 @@ export function ImportCensusModal({ isOpen, onClose }: ImportCensusModalProps) {
       data.slice(0, 10).forEach((row, idx) => {
         const emailReal = row.CORREU; // Email real del Excel
         const foundByDni = existingUsers.find(u => u.dni === row.DNI);
-        const foundByEmail = emailReal ? existingUsers.find(u => u.email === emailReal) : false;
+        const foundByEmail = emailReal ? existingUsers.find(u => u.email === emailReal.trim().toLowerCase()) : false;
         console.log(`Fila ${idx}: DNI=${row.DNI}, EmailReal=${emailReal || 'SIN EMAIL'}`);
         console.log(`  -> Encontrado por DNI: ${!!foundByDni}`);
         console.log(`  -> Encontrado por Email real: ${!!foundByEmail}`);
@@ -291,7 +291,7 @@ function processBirthYear(rawValue: any): string {
           console.log('Birth year procesado:', processedBirthYear);
           
           const userData = {
-            email: row.CORREU || `${row.DNI?.replace(/\s+/g, '')}@falla-martirs.com`, // Usar email real si existe
+            email: (row.CORREU || `${row.DNI?.replace(/\s+/g, '')}@falla-martirs.com`).trim().toLowerCase(), // Normalizado: el login compara en minúsculas
             name: row.NOM || '',
             surname: row.COGNOMS || '',
             birth_year: processedBirthYear, // Usar fecha convertida
@@ -318,7 +318,7 @@ function processBirthYear(rawValue: any): string {
           const duplicate = isDuplicate(row, existingUsers);
           const existingUser = existingUsers.find(u => 
             u.dni === row.DNI || 
-            (row.CORREU && u.email === row.CORREU) ||
+            (row.CORREU && u.email === row.CORREU.trim().toLowerCase()) ||
             (row.DNI?.startsWith('FN') && u.dni?.startsWith('FN') && u.name === row.NOM && u.surname === row.COGNOMS)
           );
 

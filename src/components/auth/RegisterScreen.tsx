@@ -73,7 +73,7 @@ export function RegisterScreen() {
         .from('users')
         .insert({
           id: authData.user.id,
-          email: formData.email,
+          email: formData.email.trim().toLowerCase(),
           name: formData.name,
           surname: formData.surname,
           role: 'user', // Rol por defecto

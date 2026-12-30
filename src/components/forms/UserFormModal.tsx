@@ -101,6 +101,11 @@ export function UserFormModal({ isOpen, onClose, userToEdit }: UserFormModalProp
       if (!submitData.email && submitData.dni) {
         submitData.email = `${submitData.dni}@falla-martirs.com`;
       }
+
+      // Normalizar: el login compara en minúsculas (eq es case-sensitive)
+      if (submitData.email) {
+        submitData.email = submitData.email.trim().toLowerCase();
+      }
       
       // Check if email is required (not for Infantil or Bebé categories)
       const isInfantileCategory = categories.some(cat => {
