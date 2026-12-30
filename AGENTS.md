@@ -220,7 +220,12 @@ price, notes).
     pendientes — leer su cabecera antes de ejecutar.
 11. **UI feedback**: usar `appToast`/`appConfirm` de `components/ui/AppFeedback`
     (host montado en App). Hay `alert()` legados que se van migrando.
-12. **Secrets hardcodeados**: `src/lib/supabase.ts` tiene URL+anon key en el
+12. **Emails con mayúsculas = login roto**: `.eq('email', ...)` en PostgREST es
+    case-sensitive y el login hace `toLowerCase()` → "Usuario no encontrado".
+    Emails SIEMPRE normalizados (`trim().toLowerCase()`) al escribir
+    (UserFormModal, RegisterScreen, ImportCensusModal) y al comparar.
+    (normalize-user-emails.sql)
+13. **Secrets hardcodeados**: `src/lib/supabase.ts` tiene URL+anon key en el
     código (la anon key es pública por diseño; no añadir service role keys en
     el frontend jamás). `.env.local` existe pero el cliente usa las constantes.
 
